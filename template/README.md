@@ -117,6 +117,107 @@ pub fn new_function_wasm(param: i32) -> String {
 - **Kotlin**: Edit `bindings/kotlin-jni/src/main/kotlin/{{kotlin_package_path}}/Core.kt`
 - **TypeScript**: Edit `bindings/typescript/src/index.ts`
 
+### 5. Type Mapping Guidelines
+
+When adding functions, follow these type mapping conventions:
+
+| Rust Type | JNI Type | Kotlin Type | WASM/TS Type |
+|-----------|----------|-------------|--------------|
+| `i32` | `jint` | `Int` | `number` |
+| `i64` | `jlong` | `Long` | `number` |
+| `f32` | `jfloat` | `Float` | `number` |
+| `f64` | `jdouble` | `Double` | `number` |
+| `bool` | `jboolean` | `Boolean` | `boolean` |
+| `String` | `JString`/`jstring` | `String` | `string` |
+| `&str` | `JString` | `String` | `string` |
+| `Vec<T>` | `JArray` | `Array<T>` | `T[]` |
+| `Option<T>` | nullable | `T?` | `T \| null` |
+
+### 6. Error Handling Patterns
+
+For robust error handling, consider these patterns:
+
+#### Core Function with Result Type
+
+```rust
+// In crates/core/src/lib.rs
+pub fn safe_divide(a: f64, b: f64) -> Result<f64, String> {
+    if b == 0.0 {
+        Err("Division by zero".to_string())
+    } else {
+        Ok(a / b)
+    }
+}
+```
+
+#### JNI Error Handling (Throw Java Exceptions)
+
+```rust
+// In crates/jni/src/lib.rs
+#[no_mangle]
+pub extern "system" fn Java_{{kotlin_package_jni}}_CoreNative_safe_1divide(
+    mut env: JNIEnv,
+    _class: JClass,
+    a: jdouble,
+    b: jdouble,
+) -> jdouble {
+    match {{crate_core}}::safe_divide(a, b) {
+        Ok(result) => result,
+        Err(msg) => {
+            env.throw_new("java/lang/ArithmeticException", msg)
+                .expect("Failed to throw exception");
+            0.0 // Return default value after exception
+        }
+    }
+}
+```
+
+#### WASM Error Handling (Return Results)
+
+```rust
+// In crates/wasm/src/lib.rs
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+pub fn safe_divide_wasm(a: f64, b: f64) -> Result<f64, JsValue> {
+    {{crate_core}}::safe_divide(a, b).map_err(|e| JsValue::from_str(&e))
+}
+```
+
+#### Complex Data Handling
+
+```rust
+// Working with arrays/vectors
+// JNI example
+#[no_mangle]
+pub extern "system" fn Java_{{kotlin_package_jni}}_CoreNative_process_1array(
+    mut env: JNIEnv,
+    _class: JClass,
+    input: jintArray,
+) -> jintArray {
+    let input_vec: Vec<i32> = env.get_int_array_elements(&input, ReleaseMode::NoCopyBack)
+        .expect("Failed to get array elements")
+        .iter()
+        .map(|&x| x)
+        .collect();
+
+    let result = {{crate_core}}::process_numbers(input_vec);
+
+    env.new_int_array(result.len() as i32)
+        .and_then(|arr| {
+            env.set_int_array_region(&arr, 0, &result)?;
+            Ok(arr.into_raw())
+        })
+        .expect("Failed to create result array")
+}
+
+// WASM example
+#[wasm_bindgen]
+pub fn process_array_wasm(input: &[i32]) -> Vec<i32> {
+    {{crate_core}}::process_numbers(input.to_vec())
+}
+```
+
 ## Project Structure
 
 ```

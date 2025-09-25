@@ -49,7 +49,11 @@ cargo run -p template-gen
 
 ### 2. Implement Your Logic
 
-Navigate to your generated project and add Rust functions to `crates/core/src/lib.rs`:
+Navigate to your generated project directory and follow these steps to add new business logic:
+
+#### 2.1 Core Logic Implementation
+
+Add your Rust functions to `crates/core/src/lib.rs`. This is where all your business logic lives:
 
 ```rust
 pub fn calculate(input: f64) -> f64 {
@@ -59,6 +63,64 @@ pub fn calculate(input: f64) -> f64 {
 pub fn process_text(text: &str) -> String {
     format!("Processed: {}", text.to_uppercase())
 }
+
+pub fn analyze_data(numbers: Vec<f64>) -> (f64, f64, f64) {
+    let sum: f64 = numbers.iter().sum();
+    let avg = sum / numbers.len() as f64;
+    let max = numbers.iter().fold(f64::NEG_INFINITY, |a, &b| a.max(b));
+    (sum, avg, max)
+}
+```
+
+#### 2.2 Add JNI Bindings (Kotlin Integration)
+
+For each new core function, add corresponding JNI bindings in `crates/jni/src/lib.rs`:
+
+```rust
+/// Kotlin: private external fun core_calculate(input: Double): Double
+#[no_mangle]
+pub extern "system" fn Java_{{kotlin_package_jni}}_CoreNative_core_1calculate(
+    _env: JNIEnv,
+    _class: JClass,
+    input: jdouble,
+) -> jdouble {
+    calculate(input)
+}
+```
+
+#### 2.3 Add WASM Bindings (TypeScript Integration)
+
+Add corresponding WASM bindings in `crates/wasm/src/lib.rs`:
+
+```rust
+#[wasm_bindgen]
+pub fn calculate_wasm(input: f64) -> f64 {
+    calculate(input)
+}
+```
+
+#### 2.4 Update Language Wrappers
+
+Update the Kotlin wrapper in `bindings/kotlin-jni/src/main/kotlin/[your-package]/Core.kt`:
+
+```kotlin
+object Core {
+    // Add your new function
+    fun calculate(input: Double): Double = CoreNative.core_calculate(input)
+}
+
+internal object CoreNative {
+    @JvmStatic external fun core_calculate(input: Double): Double
+}
+```
+
+Update the TypeScript wrapper in `bindings/typescript/src/index.ts`:
+
+```typescript
+// @ts-ignore
+import { calculate_wasm } from "../wasm/your_project_wasm.js";
+
+export const calculate = (input: number) => calculate_wasm(input);
 ```
 
 ### 3. Build Everything
