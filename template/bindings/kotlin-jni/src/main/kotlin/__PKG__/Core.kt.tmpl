@@ -1,0 +1,52 @@
+package __PKG__
+
+internal object NativeLoader {
+    private var loaded = false
+    fun ensureLoaded() {
+        if (loaded) return
+        val (os, arch) = detect()
+        val base = "__PKG_PATH__/natives/${os}-${arch}"
+        val lib = when (os) {
+            "windows" -> "__JNI_BASENAME__.dll"
+            "macos"   -> "lib__JNI_BASENAME__.dylib"
+            else      -> "lib__JNI_BASENAME__.so"
+        }
+        val res = "/$base/$lib"
+        val inStream = NativeLoader::class.java.getResourceAsStream(res)
+            ?: error("Missing native: $res")
+        val tmp = kotlin.io.path.createTempDirectory("__JNI_BASENAME__").toFile()
+        tmp.deleteOnExit()
+        val out = java.io.File(tmp, lib)
+        inStream.use { input -> out.outputStream().use { input.copyTo(it) } }
+        System.load(out.absolutePath)
+        loaded = true
+    }
+    private fun detect(): Pair<String,String> {
+        val os = System.getProperty("os.name").lowercase()
+        val arch = System.getProperty("os.arch").lowercase()
+        val osId = when {
+            os.contains("win") -> "windows"
+            os.contains("mac") || os.contains("darwin") -> "macos"
+            else -> "linux"
+        }
+        val archId = when {
+            arch.contains("aarch64") || arch.contains("arm64") -> "aarch64"
+            arch.contains("64") -> "x86_64"
+            else -> error("Unsupported arch: $arch")
+        }
+        return osId to archId
+    }
+}
+
+object Core {
+    init { NativeLoader.ensureLoaded() }
+
+    fun add(a: Int, b: Int): Int = CoreNative.core_add(a, b)
+    fun greet(name: String): String = CoreNative.core_greet(name)
+}
+
+internal object CoreNative {
+    @JvmStatic external fun core_add(a: Int, b: Int): Int
+    @JvmStatic external fun core_greet(name: String): String
+    init { /* System.loadLibrary not needed: NativeLoader did System.load */ }
+}

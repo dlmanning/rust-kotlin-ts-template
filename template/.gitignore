@@ -1,0 +1,17 @@
+/target
+**/pkg
+node_modules
+/artifacts
+
+# Generated bindings files (use xtask prepare to regenerate)
+bindings/kotlin-jni/.gradle
+bindings/kotlin-jni/build
+bindings/kotlin-jni/artifacts
+bindings/kotlin-jni/src/main/kotlin/com/
+bindings/kotlin-jni/src/main/resources/
+
+bindings/typescript/package.json
+bindings/typescript/dist/
+bindings/typescript/wasm/
+bindings/typescript/artifacts
+bindings/typescript/package-lock.json

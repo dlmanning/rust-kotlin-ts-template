@@ -1,0 +1,1 @@
+rootProject.name = "{{project_name_kebab}}"

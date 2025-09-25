@@ -1,0 +1,8 @@
+[package]
+name = "xtask"
+version = "{{version}}"
+edition = "2021"
+
+[dependencies]
+anyhow = "1"
+camino = "1"

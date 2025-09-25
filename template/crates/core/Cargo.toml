@@ -1,0 +1,7 @@
+[package]
+name = "{{crate_core}}"
+version = "{{version}}"
+edition = "2021"
+
+[lib]
+name = "{{crate_core}}"
